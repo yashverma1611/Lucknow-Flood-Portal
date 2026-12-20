@@ -1,7 +1,7 @@
 /**
  * Lucknow District Spatial Datasets for Flood Risk & Relief Camp Suitability Analysis
  * Verified Spatial Geometry & Attribute Database (100% Geographically Grounded)
- * Based on City College of Management BCA Project (NBCA 308P) by Yash Kumar Verma
+ * Spatial Decision-Support Datasets — Engineered by Yash Kumar Verma
  * Supervised by Mr. Danish Khan | Aircode Technologies Pvt. Ltd. (ACTPL)
  * Standard Coordinate Reference System: EPSG:4326 (WGS 84 Display) / EPSG:32644 (UTM 44N Metric)
  */

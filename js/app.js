@@ -1,6 +1,6 @@
 /**
  * Main WebGIS Controller & Application Engine for Lucknow Flood Risk Decision Support
- * Built with Leaflet.js, vanilla JS (ES6+), and Ponytail minimalist architecture.
+ * Built with Leaflet.js, Chart.js, and vanilla JavaScript (ES6+).
  */
 
 let map;
@@ -53,7 +53,63 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ==========================================================================
    1. MAP INITIALIZATION & GOOGLE MAPS BASE LAYERS
    ========================================================================== */
+function renderOfflineSpatialMap() {
+  const el = document.getElementById('map');
+  if (!el) return;
+  const minLon = 80.50, maxLon = 81.24, minLat = 26.46, maxLat = 27.20;
+  const W = 900, H = 560;
+  const px = lon => ((lon - minLon) / (maxLon - minLon)) * (W - 60) + 30;
+  const py = lat => H - (((lat - minLat) / (maxLat - minLat)) * (H - 50) + 25);
+  const polyPath = coords => coords.map(pt => `${px(pt[0]).toFixed(1)},${py(pt[1]).toFixed(1)}`).join(' ');
+
+  let svgParts = [];
+  svgParts.push(`<rect width="${W}" height="${H}" fill="#07101f"/>`);
+  for (let gx = 60; gx < W; gx += 60) svgParts.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="${H}" stroke="#12223c" stroke-width="1"/>`);
+  for (let gy = 56; gy < H; gy += 56) svgParts.push(`<line x1="0" y1="${gy}" x2="${W}" y2="${gy}" stroke="#12223c" stroke-width="1"/>`);
+
+  if (typeof LUCKNOW_DISTRICT_GEOJSON !== 'undefined') {
+    const b = LUCKNOW_DISTRICT_GEOJSON.features.map(f => `<polygon points="${polyPath(f.geometry.coordinates[0])}" fill="#0284c7" fill-opacity="0.08" stroke="#38bdf8" stroke-dasharray="6,6" stroke-width="1.8"/>`).join('');
+    svgParts.push(`<g id="svg-layer-boundary">${b}</g>`);
+  }
+  if (typeof FLOOD_RISK_ZONES_GEOJSON !== 'undefined') {
+    const fz = FLOOD_RISK_ZONES_GEOJSON.features.map(f => {
+      const rings = f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.coordinates.map(p => p[0]);
+      return rings.map(r => `<polygon points="${polyPath(r)}" fill="${f.properties.fillColor || '#ef4444'}" fill-opacity="${f.properties.fillOpacity || 0.35}" stroke="${f.properties.color || '#ef4444'}" stroke-width="1.2"/>`).join('');
+    }).join('');
+    svgParts.push(`<g id="svg-layer-floodZones">${fz}</g>`);
+  }
+  if (typeof GOMTI_RIVER_GEOJSON !== 'undefined') {
+    const rv = GOMTI_RIVER_GEOJSON.features.map(f => `<polyline points="${polyPath(f.geometry.coordinates)}" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>`).join('');
+    svgParts.push(`<g id="svg-layer-river">${rv}</g>`);
+  }
+  if (typeof ROADS_GEOJSON !== 'undefined') {
+    const rd = ROADS_GEOJSON.features.map(f => `<polyline points="${polyPath(f.geometry.coordinates)}" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-opacity="0.7"/>`).join('');
+    svgParts.push(`<g id="svg-layer-roads">${rd}</g>`);
+  }
+  if (typeof HOSPITALS_DATA !== 'undefined') {
+    const hs = HOSPITALS_DATA.map(h => `<circle cx="${px(h.lon).toFixed(1)}" cy="${py(h.lat).toFixed(1)}" r="4.5" fill="#fb7185" stroke="#fff" stroke-width="1"><title>${h.name} (${h.risk} Risk)</title></circle>`).join('');
+    svgParts.push(`<g id="svg-layer-hospitals">${hs}</g>`);
+  }
+  if (typeof SCHOOLS_DATA !== 'undefined') {
+    const sc = SCHOOLS_DATA.map(s => `<circle cx="${px(s.lon).toFixed(1)}" cy="${py(s.lat).toFixed(1)}" r="3.5" fill="#fbbf24" stroke="#0f172a" stroke-width="0.8"><title>${s.name} (${s.risk} Risk)</title></circle>`).join('');
+    svgParts.push(`<g id="svg-layer-schools">${sc}</g>`);
+  }
+  if (typeof RELIEF_CAMPS_DATA !== 'undefined') {
+    const rc = RELIEF_CAMPS_DATA.map(c => `<g><circle cx="${px(c.lon).toFixed(1)}" cy="${py(c.lat).toFixed(1)}" r="8" fill="#10b981" fill-opacity="0.35"/><circle cx="${px(c.lon).toFixed(1)}" cy="${py(c.lat).toFixed(1)}" r="4.5" fill="#34d399" stroke="#fff" stroke-width="1.2"><title>${c.name} (${c.suitability_score}%)</title></circle></g>`).join('');
+    svgParts.push(`<g id="svg-layer-reliefCamps">${rc}</g>`);
+  }
+
+  el.innerHTML = `<div class="relative w-full h-full flex items-center justify-center bg-[#07101f] overflow-hidden">
+    <svg viewBox="0 0 ${W} ${H}" class="w-full h-full preserve-3d" role="img" aria-label="Lucknow Flood Spatial Vector Fallback Map">${svgParts.join('')}</svg>
+    <div class="absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-[11px] font-mono text-sky-300">Spatial Vector Fallback Active · Lucknow EPSG:4326</div>
+  </div>`;
+}
+
 function initMap() {
+  if (typeof L === 'undefined') {
+    renderOfflineSpatialMap();
+    return;
+  }
   // Centered on Lucknow Urban Core
   map = L.map('map', {
     center: [26.8500, 80.9500],
@@ -142,6 +198,7 @@ function initMap() {
 }
 
 function setBasemap(type) {
+  if (!map || typeof L === 'undefined') return;
   if (currentBaseLayer) {
     map.removeLayer(currentBaseLayer);
   }
@@ -547,20 +604,23 @@ function renderLayers() {
    ========================================================================== */
 function initLayerControls() {
   const toggles = [
-    { id: 'toggle-flood-zones', layer: layers.floodZones },
-    { id: 'toggle-river', layer: layers.river },
-    { id: 'toggle-buffers', layer: layers.buffers },
-    { id: 'toggle-roads', layer: layers.roads },
-    { id: 'toggle-hospitals', layer: layers.hospitals },
-    { id: 'toggle-schools', layer: layers.schools },
-    { id: 'toggle-relief-camps', layer: layers.reliefCamps },
-    { id: 'toggle-boundary', layer: layers.boundary }
+    { id: 'toggle-flood-zones', layer: layers.floodZones, svgId: 'svg-layer-floodZones' },
+    { id: 'toggle-river', layer: layers.river, svgId: 'svg-layer-river' },
+    { id: 'toggle-buffers', layer: layers.buffers, svgId: 'svg-layer-buffers' },
+    { id: 'toggle-roads', layer: layers.roads, svgId: 'svg-layer-roads' },
+    { id: 'toggle-hospitals', layer: layers.hospitals, svgId: 'svg-layer-hospitals' },
+    { id: 'toggle-schools', layer: layers.schools, svgId: 'svg-layer-schools' },
+    { id: 'toggle-relief-camps', layer: layers.reliefCamps, svgId: 'svg-layer-reliefCamps' },
+    { id: 'toggle-boundary', layer: layers.boundary, svgId: 'svg-layer-boundary' }
   ];
 
   toggles.forEach(t => {
     const el = document.getElementById(t.id);
     if (el) {
       el.addEventListener('change', (e) => {
+        const svgGrp = document.getElementById(t.svgId);
+        if (svgGrp) svgGrp.style.display = e.target.checked ? '' : 'none';
+        if (!map || !t.layer) return;
         if (e.target.checked) {
           if (!map.hasLayer(t.layer)) map.addLayer(t.layer);
         } else {
@@ -595,7 +655,9 @@ function setLayerVisible(layerKey, isVisible) {
   };
   const layer = layers[layerKey];
   const checkbox = document.getElementById(checkboxMap[layerKey]);
-  if (!layer) return;
+  const svgGrp = document.getElementById('svg-layer-' + layerKey);
+  if (svgGrp) svgGrp.style.display = isVisible ? '' : 'none';
+  if (!layer || !map) return;
 
   if (isVisible) {
     if (!map.hasLayer(layer)) map.addLayer(layer);
@@ -1373,10 +1435,37 @@ function updateLiveKPIs() {
 }
 
 // Copy script to clipboard helper
-function copyScriptCode(elementId) {
+function copyScriptCode(elementId, triggerBtn) {
   const el = document.getElementById(elementId);
   if (!el) return;
   navigator.clipboard.writeText(el.innerText).then(() => {
-    alert("Script copied to clipboard successfully!");
+    const btn = triggerBtn || document.activeElement;
+    if (btn && btn.tagName === 'BUTTON') {
+      const prev = btn.innerHTML;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.innerHTML = prev; }, 2000);
+    }
   });
 }
+
+// Accessible Escape & Backdrop Close for All Portals Modals
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (typeof closeReliefModal === 'function') closeReliefModal();
+    if (typeof closeGoogleMapsModal === 'function') closeGoogleMapsModal();
+    if (typeof closeStreetViewModal === 'function') closeStreetViewModal();
+  }
+});
+
+['relief-modal', 'google-maps-modal', 'streetview-modal'].forEach((id) => {
+  const modalEl = document.getElementById(id);
+  if (modalEl) {
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl) {
+        if (id === 'relief-modal' && typeof closeReliefModal === 'function') closeReliefModal();
+        if (id === 'google-maps-modal' && typeof closeGoogleMapsModal === 'function') closeGoogleMapsModal();
+        if (id === 'streetview-modal' && typeof closeStreetViewModal === 'function') closeStreetViewModal();
+      }
+    });
+  }
+});

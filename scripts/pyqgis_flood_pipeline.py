@@ -1,8 +1,8 @@
 """
 PyQGIS Automation Pipeline for Lucknow District Flood Risk & Site Suitability Analysis
 ====================================================================================
-Academic Project: NBCA 308P (BCA 3rd Semester) - City College of Management, Lucknow
-Author: Yash Kumar Verma (Roll No: 2511755060126)
+Project: Lucknow District Flood Risk & Site Suitability DSS
+Author: Yash Kumar Verma
 Supervisor: Mr. Danish Khan | Training Partner: Aircode Technologies Pvt. Ltd. (ACTPL)
 
 This script executes within the QGIS 3.28 LTR embedded Python Console or standalone QGIS environment.

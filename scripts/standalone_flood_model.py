@@ -1,7 +1,7 @@
 """
 Standalone Python Multi-Criteria Decision Analysis (MCDA) Flood Risk Model
 ========================================================================
-Academic Project: NBCA 308P (BCA 3rd Semester) - City College of Management, Lucknow
+Project: Lucknow District Flood Risk & Site Suitability DSS
 Author: Yash Kumar Verma | Supervisor: Mr. Danish Khan
 Training Partner: Aircode Technologies Pvt. Ltd. (ACTPL), Lucknow
 
@@ -58,7 +58,7 @@ def evaluate_relief_camp(camp_dict):
 def main():
     print("=" * 70)
     print("LUCKNOW DISTRICT FLOOD RISK & SITE SUITABILITY STANDALONE MODEL")
-    print("City College of Management, Lucknow | BCA 3rd Sem (NBCA 308P)")
+    print("Engineered by Yash Kumar Verma | Lucknow District Spatial DSS")
     print("=" * 70)
 
     # 1. Verify Sum of Weights
